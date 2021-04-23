@@ -102,7 +102,8 @@ function processFrame(t) {
         PlayerDist += t0 * 0.07
         clearSky();
         //_Rnd() < 0.05 && enemyGen()
-        ENEMIES.length == 0 && enemyGen()
+        // ENEMIES.length == 0 && enemyGen1()
+        ENEMIES.length < 2 && enemyGen2()
     } else {
         drawEnd();
     }
@@ -120,7 +121,8 @@ function processFrame(t) {
         // if (PV > 0) { drawRay(PlayerSX + 8, PlayerSY - 4, 1) }
     }
 
-    enemyDraw(/*t0*/)
+    //enemyDraw1(/*t0*/);
+    enemyDraw2();
     applyLightmap()
 
     drawParticles(/*t0*/)
@@ -520,7 +522,7 @@ function enemyCollision(E, _r) {
 }
 
 //==@movable=======================================================================
-function enemyDraw(/*t0*/) {
+function enemyDraw1(/*t0*/) {
     // drawTank(S * 3 / 4, S - 40)
     ENEMIES = ENEMIES.map(E => (
         E = E[2](E, 0.08 * t0),
@@ -530,7 +532,7 @@ function enemyDraw(/*t0*/) {
 }
 
 //==@movable=======================================================================
-function enemyGen(_space, _mode) {
+function enemyGen1(_space, _mode) {
     _space = _Int(_Rnd() + 1) * 18
     for (_ofs = _Int(2 + _Rnd() * 6); _ofs--;) {
         ENEMIES.push(
@@ -573,6 +575,42 @@ function enemyGen(_space, _mode) {
         )
     }
 }
+
+//==@movable=======================================================================
+function enemyApply2(E, v) {
+    E[0] += v * E[2][0]
+    E[1] += v * E[2][1]
+    E[0] < E[3] && (E[2] = E[4])
+    //if(E[0]<E[3]){E[2]=E[4]}
+    drawBird(E[0], E[1])
+    return E
+}
+
+function enemyDraw2() {
+    ENEMIES = ENEMIES
+        .map(E => enemyApply2(E, 0.08 * t0))
+        .filter(E => E[0] > 0 && enemyCollision(E))
+}
+
+//==@movable=======================================================================
+function enemyGen2(_space,_count) {
+    _space = _Int(_Rnd() + 1) * 18
+    _count=_Int(2 + _Rnd() * 4)
+    _config = [
+        [+S2, [-1, +0], -10],         // high forward 
+        [125, [-1, +0], +S2, [-0.4, -1]], // low forward then up
+        [+10, [-1, +1], 105, [-1, +0]],  // diagonal down then forward (125-20)
+        [+80, [-1, -1], 170, [-1, +1]],  // up then down
+    ][_Int(_Rnd() * 3)]
+    for (_ofs = 0; _count>_ofs++;) {
+        // [X,Y, [VX1, VY1], maxX, [VX2, VY2]]
+        ENEMIES.push([S + _space * _ofs, ..._config])
+        // moving in opposite direction
+        _config[0] -= _config[1][1] * _space;
+    }
+    //console.log(ENEMIES);xxxx();
+}
+
 
 //function isOut1(x){return x<0 || x>S }
 function isIn(x, y) { return x > 0 && y > 0 && x < S && y < S }

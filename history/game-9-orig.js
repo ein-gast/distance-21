@@ -1,0 +1,628 @@
+//==@static=======================================================================
+var S = 200, S2 = S / 2,// screen size
+    GroundSZ = 40, // ground block size
+    $ = Math,
+    _Int = $.round, // shortcut
+    _Rnd = $.random, // shortcut
+    _Abs = $.abs, // shortcut
+    _D = document, // shortcut
+    _C = _D.getElementById("c"),
+    _I = _D.getElementById("f"),
+    ctx = _C.getContext("2d", 
+        { alpha: false }
+    ),
+    im = ctx.getImageData(0, 0, S, _C.width = _C.height = S),
+    _PIXELS = im.data, // pixels    
+    r, g, b,/* a = 255,*/ // pencil color
+    drawPixel = drawCPixel, // drawPixel method
+    // _, // byte offset @remove
+    SNOW = [], // [x,y]
+    //PARTICLES = [], // particles [x,y,vx,vy,z] 0,1,2,3,4
+    TEXTURE = [],//new Float32Array(S * S), // random texture
+    LIGHTMAP = [], // xy light map (light texture)
+    CACHE_DIST_VALUE = [],//new Float32Array(S * S), // precomputed f(a,b) = 1/(a^2+b^2)
+    // GLOBAL (!) state variables
+    FIELD = [], // ground map, 0 - hole,  1 - ground, 2 - hill
+    ENEMIES = [], // [x,y, algo]
+    BULLETS = [], // [x,y]
+    EXPLOSIONS = [], // [x,y, phase]...
+    LIGHTS = [], // [x,y] lights
+    PV, // player vertical velocity
+    tp = 0, // previous time
+    //t0, // current time delta 
+    PlayerScore, BestScore = 0,
+    PlayerDist, BestDist = 0, // player position in field
+    PlayerSY, // vertical player postition on screen
+    PlayerSX = S / 4, // fixed horisontal position on screen
+    PlayerShotDelay = 0,
+    PlayerJumpDelay = 0,
+
+    // is player on floor
+    getFloorHeight = () => [500, S - 40, S - 60][FIELD[_Int((PlayerDist + PlayerSX) / GroundSZ)]],
+    // player action = jump
+    onPlayerAction = () => PV = (PlayerJumpDelay < 0 && PlayerSY > S2) ? -0.2 : PV
+    // COLORS
+    // [r, g, b] = [200, 200, 200]; // score font
+    // [r, g, b] = [200, 100, 100]; // hiscore font
+    // [r, g, b] = [ 90,  90,  90]; // ground 
+    // [r, g, b] = [ 20,  20, 200]; // bullets
+    // [r, g, b] = [200, 100, 100]; // +explosions (lightred)
+    // [r, g, b] = [100, 100, 80]; // bird middle
+    // [r, g, b] = [ 10, 100, 10]; // bird triangle
+    // [r, g, b] = [ 90,   0,  0]; // +bllody red background
+    ;
+_C.style = "height:95vmin;image-rendering:crisp-edges;image-rendering:pixelated;";
+_I.src="data:image/gif;base64,R0lGODlhHgAFAKEAAAAAAP///wAAAAAAACH5BAEKAAAALAAAAAAeAAUAAAIcjGGpqO2BQJznTFlhxYm9/VCQRHEMJlqh13BKAQA7";
+
+//==@movable=======================================================================
+function setColor(rr, gg, bb) { r = rr; g = gg; b = bb }
+//function setColor(a,b,c) { r = a; g = b; b = c } // psycodelic
+//function isOut1(x){return x<0 || x>S }
+// is in square yet?
+function isIn(x, y) { return x > 0 && y > 0 && x < S && y < S }
+
+//==@movable=======================================================================
+// bind input
+["key", "mouse"].map(e => _D.addEventListener(e + "down", onPlayerAction));
+//==@movable=======================================================================
+//precompute functions
+for (y = S; y--;) {
+    for (x = S; x--;) {
+        CACHE_DIST_VALUE[y * S + x] = x + y ? 1 / (y * y + x * x) : S/*<- +inf :)*/;
+        TEXTURE[y * S + x] = (0.5 + 0.5 * _Rnd()) * (/* fade */1 - 4 * (y / S - 0.5) * (y / S - 0.5));
+        if (x < 51 && y < 51) LIGHTMAP[y * S + x] = [0, 0, 0];
+    }
+}
+//snow seed
+for (x = S2; x--;
+    SNOW[x] =
+    [
+        S * _Rnd(), // x
+        S * _Rnd(), // y
+        S * _Rnd(),  // z
+        .5 + _Rnd() / 2,  // vx
+        .5 + _Rnd() / 2,  // vy
+    ]
+);
+// go
+init();
+processFrame(0);
+
+//==@movable=======================================================================
+var frCount = 0; // @remove
+var seconElapsed = 0; // @remove
+// draw frame (time milliseconds)
+function processFrame(t) {
+    t0 = t - tp
+    seconElapsed += t0; frCount++;// @remove
+    // if (seconElapsed > 100) { console.log(1000 * frCount / seconElapsed); frCount = seconElapsed = 0; }// @remove
+    //t0 = t0 > 25 ? 25 : t0 // skiptime limit
+    t0 > 25 && (t0 = 25); // skiptime limit
+    //sh -= t0;
+    PlayerShotDelay -= t0
+    PlayerJumpDelay -= t0
+    LIGHTS = []
+    // DRAW START
+    //drawPixel = drawCPixel
+    if (PlayerSY < S) {
+        PlayerDist += t0 * 0.07
+        clearSky();
+        //_Rnd() < 0.05 && enemyGen()
+        ENEMIES.length == 0 && enemyGen()
+    } else {
+        drawEnd();
+    }
+
+    drawSnow(0, S2)
+    //
+    drawPixel = drawTPixel;
+    drawGround();
+    drawPixel = drawCPixel;
+
+    //
+    PlayerSY < S && drawPlayer(); // вредны ли подсчёты?
+
+    ////////////////////////////////////////////////////////////////////////////////////
+    //enemyDraw()
+    ENEMIES = ENEMIES.map(E => (
+        E = E[2](E, 0.08 * t0),
+        drawBird(E[0], E[1]),
+        E
+    )).filter(E => E[0] > 0 && enemyCollision(E))
+    ////////////////////////////////////////////////////////////////////////////////////
+
+    applyLightmap()
+
+    ////////////////////////////////////////////////////////////////////////////////////
+    // drawParticles()
+    setColor(20, 200, 20);
+    BULLETS = BULLETS.map((bb) => (
+        bb[0] += 0.3 * t0,
+        //drawBox(bb[0], bb[1], 2),
+        litLight(bb[0], bb[1], 0.4),
+        bb
+    )).filter(
+        (bb) => isIn(bb[0], bb[1])//bb[0] > 0 && bb[0] < S && bb[1] > 0 && bb[1] < S
+    );
+    setColor(200, 100, 100);
+    EXPLOSIONS = EXPLOSIONS.map(
+        (ee) => (
+            litLight(ee[0], ee[1], ee[2] -= 0.2 * t0),
+            ee
+        )
+
+    ).filter(
+        ee => ee[2] > 0
+    )
+    ////////////////////////////////////////////////////////////////////////////////////
+
+    drawSnow(S2, S)
+    //
+
+    ////////////////////////////////////////////////////////////////////////////////////
+    //computeLightmap()
+    LIGHTMAP = LIGHTMAP.map((_, ofs) => computeLight((ofs * 4) % S, (ofs * 4 - (ofs * 4) % S) / S))
+    ////////////////////////////////////////////////////////////////////////////////////
+
+    //drawHUD1() // @feature=hud
+
+    // DRAW END
+    tp = t
+    ctx.putImageData(im, 0, 0);
+    drawHUD2() // @feature=hud
+    //sh > 1000 && document.ddd() // @remove
+    BestDist = BestDist < PlayerDist ? PlayerDist : BestDist;
+    BestScore = BestScore < PlayerScore ? PlayerScore : BestScore;
+    requestAnimationFrame(processFrame);
+}
+
+//==@movable=======================================================================
+function init() {
+    //FIELD = []
+    ENEMIES = []
+
+    PlayerScore = 0
+    PlayerSY = S2 // vertical player postition 
+    PlayerDist = 0 // const
+    PV = 0 // player vertical velocity
+    //sh = 0, // background shift
+
+    // init level ground    
+    for (_ = 900; _--;) {
+        FIELD[_] = (_ < 10) ? 1 : [0, 1, 1, 2][_Int(_Rnd() * 3)];
+    }
+    console.log(FIELD.join(" ")); // @remove
+    // init lightmap
+    //computeLightmap();
+}
+
+//==@movable=======================================================================
+// player (step)
+function drawPlayer(_f) {
+    _f = getFloorHeight() - 7 // @local
+    // acceleration & fall
+    PlayerSY += PV * t0
+    // player on- or below- the floor
+    if (PlayerSY > _f /* && PlayerSY - _f < 25*/) {
+        PlayerSY = _f;
+        PV = 0;
+    } else {
+        if (PV < 0) {
+            // rocket engine
+            setColor(220, 220, 80)
+            drawTriangle(PlayerSX, PlayerSY + 6, -3)
+            litLight(PlayerSX, PlayerSY + 8, 0.05)
+        }
+        PV += 0.0005 * t0
+    }
+
+    setColor(10, 100, 250)
+    // draw body
+    //drawSquare(PlayerSX, PlayerSY - 10, 5)
+    drawBox(PlayerSX, PlayerSY, 5)
+    // draw legs
+    drawBox(PlayerSX - 6, PlayerSY + 4, 2)
+    drawBox(PlayerSX + 6, PlayerSY + 4, 2)
+
+}
+
+//==@movable=======================================================================
+// compute light in pixel
+function computeLight(x, y, _K) {
+    var vr = 0, vg = 0, vb = 0;
+    LIGHTS.map((L) => {
+        _K = L[2] * 5.0 * CACHE_DIST_VALUE[S * _Abs(x - L[0]) + _Abs(y - L[1])]
+        vr += L[3][0] * _K;
+        vg += L[3][1] * _K;
+        vb += L[3][2] * _K;
+    });
+    return [1 + vr, 1 + vg, 1 + vb];
+}
+
+//==@movable=======================================================================
+// function computeLightmap() {
+//     LIGHTMAP = LIGHTMAP.map((_, ofs) => computeLight((ofs * 4) % S, (ofs * 4 - (ofs * 4) % S) / S))
+// }
+
+//==@.movable=======================================================================
+// function getLightmap(x, y) {
+//     return LIGHTMAP[S * _Int(y / 4) + _Int(x / 4)];
+// }
+
+//==@movable=======================================================================
+function applyLightmap(_val, x, y) {
+    for (y = S; y--;) {
+        for (x = S; x--;) {
+            _val = LIGHTMAP[S * _Int(y / 4) + _Int(x / 4)]; //getLightmap(x, y);
+            _ = 4 * (S * y + x);
+            _PIXELS[_] *= _val[0];
+            _PIXELS[_ + 1] *= _val[1];
+            _PIXELS[_ + 2] *= _val[2];
+        }
+    }
+}
+
+//==@movable=======================================================================
+// pixel
+function litLight(x, y, value) {
+    /*x > 0 && y > 0 && x < S && y < S*/
+    isIn(x, y) && LIGHTS.push([_Int(x), _Int(y), value, [r, g, b]])
+}
+
+//==@movable=======================================================================
+// texel
+// function getTexture(u, v) {
+//     return TEXTURE[v * S + _Abs(u)]
+// }
+
+//==@movable=======================================================================
+// clean pixel
+function drawCPixel(x, y) {
+    x >= 0 && y >= 0 && x < S && y < S && (
+        _ = 4 * (S * (y % S) + (x % S)),
+        _PIXELS[_] = r,
+        _PIXELS[_ + 1] = g,
+        _PIXELS[_ + 2] = b
+    )
+}
+
+//==@movable=======================================================================
+// textured pixel
+function drawTPixel(x, y, _tex) {
+    //_tex = getTexture(_Int(x + PlayerDist) % S, y)
+    _tex = TEXTURE[y * S + _Abs(_Int(x + PlayerDist) % S)]
+    x >= 0 && y >= 0 && x < S && y < S && (
+        _ = 4 * (S * (y % S) + (x % S)),
+        _PIXELS[_] = r * _tex,
+        _PIXELS[_ + 1] = g * _tex,
+        _PIXELS[_ + 2] = b * _tex
+        //_PIXELS[_ + 3] = a
+    )
+}
+
+//==@movable=======================================================================
+// horizontal line
+function drawHr(y, _x) {
+    for (_x = S; _x--; drawPixel(_x, y));
+}
+
+//==@movable=======================================================================
+// clear bg
+function clearSky(_y) {
+    r = g = b = 2;
+    for (_y = S; _y >= 0; drawHr(_y--));
+}
+
+//==@movable=======================================================================
+// box of size z
+function drawBox(x, y, z) {
+    var x1 = _Int(x - z), x2 = _Int(x + z),
+        y1 = _Int(y - z), y2 = _Int(y + z);
+    for (x = x1; x < x2; x++) {
+        for (y = y1; y < y2; drawPixel(x, y++));
+    }
+}
+
+//==@movable=======================================================================
+// ground (shift)
+function drawGround(_i, _p) {
+    setColor(90, 90, 90);
+    for (_i = FIELD.length; _i--;
+        _Abs(_p = _i * GroundSZ - PlayerDist) < S + GroundSZ &&
+        FIELD[_i] &&
+        (
+            FIELD[_i] == 1 ? drawBox(_p, 180, 20)
+                : drawBox(_p, 180, 20) + drawBox(_p, 160, 20)
+        )
+    );
+}
+
+//==@movable=======================================================================
+// function drawParticles() {
+//     setColor(20, 200, 20);
+//     BULLETS = BULLETS.map((bb) => (
+//         bb[0] += 0.3 * t0,
+//         drawBox(bb[0], bb[1], 2),
+//         litLight(bb[0], bb[1], 0.4),
+//         bb
+//     )).filter(
+//         (bb) => isIn(bb[0], bb[1])//bb[0] > 0 && bb[0] < S && bb[1] > 0 && bb[1] < S
+//     );
+//     setColor(200, 100, 100);
+//     EXPLOSIONS = EXPLOSIONS.map(
+//         (ee) => (
+//             litLight(ee[0], ee[1], ee[2] -= 0.2 * t0),
+//             ee
+//         )
+
+//     ).filter(
+//         ee => ee[2] > 0
+//     )
+// }
+
+//==@movable=======================================================================
+// draw snow particles
+function drawSnow(from, to) {
+    SNOW = SNOW.map(
+        P => (from > P[2] && P[2] <= to && (
+            //_v = getLightmap(P[0], P[1]),//L.IGHTMAP[S * _Int(P[1] / 4) + _Int(P[0] / 4)];
+
+            _v = P[2] * 2,
+            _ = 4 * (S * _Int(P[1]) + _Int(P[0])),
+            _PIXELS[_] += _v, //+ _v[0] * 4,
+            _PIXELS[_ + 1] += _v, //+ _v[1] * 4,
+            _PIXELS[_ + 2] += _v, //+ _v[2] * 4,
+
+            P[0] = P[0] - t0 * P[2] * 0.001 * P[3],
+            P[1] = P[1] + t0 * P[2] * 0.0005 * P[4],
+            P[0] = P[0] < 0 ? S : P[0],
+            P[1] = P[1] > S ? 0 : P[1]
+        ),
+            P)
+    )
+}
+
+//==@movable=======================================================================
+// triangle at x,y , x>0 - up, z,0 - down
+function drawTriangle(x, y, z) {
+    var d = z > 0 ? 1 : -1, x0 = _Int(x), y0 = _Int(y), z0 = z;
+    z = _Abs(z)
+    for (y = y0; y != y0 - z0; y -= d, z--) {
+        for (x = x0 - z; x != x0 + z; drawPixel(x++, y));
+    }
+}
+
+//==@movable=======================================================================
+function drawBird(x, y) {
+    setColor(100, 100, 80)
+    drawBox(x, y, 3)
+    setColor(10, 100, 10)
+    drawTriangle(x, y + 2, -8)
+    drawTriangle(x, y - 2, +8)
+}
+
+//==@movable======@feature=hud=================================================================
+// print symbol
+function symbol1(index, x, y, _i, F) {
+    // R0lGODdhHgAFAIAAAAAAAP///ywAAAAAHgAFAAACHIxhqajtgUCc50xZYcWJvf1QkERxDCZaoddwSgEAOw==
+    // FONT =
+    //     "*** ********* ****************" +
+    //     "* *  *  *  ** **  *    ** ** *" +
+    //     "* *  **** *********** * ******" +
+    //     "* *  **    *  *  ** **  * *  *" +
+    //     "***  *******  ********  ******"
+    // ;
+    F =                                   // @feature=hud
+        "map height200 image-rendering:" +   // @feature=hud
+        "* *  *  *  ** **  *    && || *" +   // @feature=hud
+        "* *  **300ImageData** * ******" +   // @feature=hud
+        "* *  **    *  *  90 **  * *  *" +   // @feature=hud
+        "abs  Frame**  100*****  return"    // @feature=hud
+    for (_i = 5; _i--;
+        F.charAt(30 * _i + 3 * index) != " " && drawPixel(x, y + _i),
+        F.charAt(30 * _i + 3 * index + 1) != " " && drawPixel(x + 1, y + _i),
+        F.charAt(30 * _i + 3 * index + 2) != " " && drawPixel(x + 2, y + _i)
+    );
+}
+
+//==@movable======@feature=hud=================================================================
+function symbol2(index, x, y, _i, F) {
+    F =
+        "100" +
+        "8 8" +
+        "8 8" +
+        "8 8" +
+        "808" +
+
+        " 90" +
+        "  8" +
+        "  8" +
+        "  8" +
+        "  8" +
+
+        "200" +
+        "  8" +
+        "888" +
+        "8  " +
+        "888" +
+
+        "300" +
+        "  8" +
+        " 20" +
+        "  8" +
+        "888" +
+
+        "8 8" +
+        "8 8" +
+        "888" +
+        "  8" +
+        "  8" +
+
+        "888" +
+        "8  " +
+        "888" +
+        "  8" +
+        "888" +
+
+        "888" +
+        "8  " +
+        "888" +
+        "8 8" +
+        "888" +
+
+        "888" +
+        "  8" +
+        " 8 " +
+        "8  " +
+        "8  " +
+
+        "888" +
+        "8 8" +
+        "888" +
+        "8 8" +
+        "888" +
+
+        "888" +
+        "8 8" +
+        "888" +
+        "  8" +
+        "888",
+
+    index *= 15;
+    for (_i = 5; _i--;
+        F.charAt(index + 3 * _i) != " " && drawPixel(x, y + _i),
+        F.charAt(index + 3 * _i + 1) != " " && drawPixel(x + 1, y + _i),
+        F.charAt(index + 3 * _i + 2) != " " && drawPixel(x + 2, y + _i)
+    );
+}
+function symbol3(index, x, y) {
+    ctx.drawImage(_I, index*3, 0, 3, 5, x, y, 3, 5)
+}
+
+//==@movable===@feature=hud====================================================================
+function drawHUD1(_index, _data, _char) {
+    setColor(200, 100, 100)
+    for (_data of [[4, 4, BestScore], [S2, 4, _Int(BestDist)], [4, 11, PlayerScore], [S2, 11, _Int(PlayerDist)]]) {
+        _index = 0
+        for (_char of ""+_data[2]) {
+            symbol2(1 * _char, _data[0] + _index++ * 4, _data[1]);
+        }
+        b++ % 2 && (b = g = r) // white
+    }
+}
+
+//==@movable===@feature=hud====================================================================
+function drawHUD2(_index, _data, _char) {
+    setColor(200, 100, 100)
+    for (_data of [[4, 4, BestScore], [S2, 4, _Int(BestDist)], [4, 11, PlayerScore], [S2, 11, _Int(PlayerDist)]]) {
+        _index = 0
+        for (_char of ""+_data[2]) {
+            symbol3(1 * _char, _data[0] + _index++ * 4, _data[1]);
+        }
+        b++ % 2 && (b = g = r) // white
+    }
+}
+
+//==@movable===@inline===================================================================
+// "game over" background
+function drawEnd(_y) {
+    setColor(90, 0, 0);
+    for (_y = S; _y--; drawHr(_y));
+    PV < 0 && init();
+}
+
+//==@movable=======================================================================
+function startPlayerShooting() {
+    PlayerShotDelay = 300 // milliseconds
+    BULLETS.push([
+        PlayerSX,
+        PlayerSY
+    ])
+}
+
+//==@movable=======================================================================
+function startExplosion(x, y) {
+    EXPLOSIONS.push([_Int(x), _Int(y), 20])
+}
+
+//==@movable=======================================================================
+// compute & apply collisions, false = fatal collision
+function enemyCollision(E, _r) {
+    //drawSquare(E[0],E[1],8); // @remove
+    // collision with player    
+    if (_Abs(PlayerSY - E[1]) < 8) {
+        if (_Abs(PlayerSX - E[0]) < 8) {
+            // player"s death
+            PlayerJumpDelay = 300; // milliseconds
+            PV = 0;
+            startExplosion(PlayerSX, PlayerSY);
+            PlayerSY = S * S;
+            console.log("death") // @remove
+            return false;
+        }
+        PlayerShotDelay < 0 && startPlayerShooting()
+    }
+    // collision with bullets
+    _r = true
+    BULLETS = BULLETS.map(
+        (_b) => _Abs(_b[1] - E[1]) < 7 && _Abs(_b[0] - E[0]) < 7 ?
+            ([_r = startExplosion(E[0], E[1]), PlayerScore++, false, S]) : _b
+    )
+    return _r;
+}
+
+//==@movable=======================================================================
+// function enemyDraw() {
+//     ENEMIES = ENEMIES.map(E => (
+//         E = E[2](E, 0.08 * t0),
+//         drawBird(E[0], E[1]),
+//         E
+//     )).filter(E => E[0] > 0 && enemyCollision(E))
+// }
+
+//==@movable=======================================================================
+// add next enemy group
+function enemyGen(_space, _mode) {
+    _space = _Int(_Rnd() + 1) * 18
+    for (_ = _Int(2 + _Rnd() * 6); _--;) {
+        ENEMIES.push(
+            [
+                [ // high forward 
+                    S + _space * _,
+                    S2,
+                    (E, v) => (
+                        E[0] -= v, E
+                    )
+                ],
+                [  // low forward then up
+                    S + _space * _,
+                    125,
+                    (E, v) => (
+                        ((E[0] < S2) && (E[1] > -10) ? E[1] -= v : E[0] -= v),
+                        E
+                    )
+                ],
+                [ // diagonal down
+                    S + _space * _,
+                    20 - _space * _,
+                    (E, v) => (
+                        E[0] -= v,
+                        E[1] < 125 && (E[1] += v),
+                        E
+                    )
+
+                ],
+                [ // up then down
+                    S + _space * _,
+                    90 + _space * _,
+                    (E, v) => (
+                        E[0] -= v,
+                        (E[0] > 150 ? E[1] -= v : E[1] += v),
+                        E
+                    )
+                ],
+            ][_Int(_Rnd() * 3)]
+        )
+    }
+}
+

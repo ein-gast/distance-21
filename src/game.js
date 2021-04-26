@@ -60,6 +60,7 @@ var S = 200, S2 = S / 2,// screen size
 //==@movable=======================================================================
 // bind input
 _C.style = "height:95vmin;image-rendering:crisp-edges;image-rendering:pixelated;";
+//==@movable=======================================================================
 // _I = _D.getElementById("f");
 // _I.src = "data:image/gif;base64,R0lGODlhHgAFAKEAAAAAAP///wAAAAAAACH5BAEKAAAALAAAAAAeAAUAAAIcjGGpqO2BQJznTFlhxYm9/VCQRHEMJlqh13BKAQA7";
 ["key", "mouse"].map(e => _D.addEventListener(e + "down", onPlayerAction));
@@ -88,15 +89,19 @@ init();
 processFrame(0);
 //==@movable=======================================================================
 function getFloorHeight() { return [MANY, S - 40, S - 60][FIELD[_Int((PlayerDist + PlayerSX) / GroundSZ)]] }
+//==@movable=======================================================================
 // player action = jump
 function onPlayerAction() { (PlayerJumpDelay < 0 && PlayerSY > S2) ? PV = -0.2 : 0 }
 
+//==@movable=======================================================================
 function setColor(rr, gg, bb) { r = rr; g = gg; b = bb }
 //function setColor(a,b,c) { r = a; g = b; b = c } // psycodelic
 
+//==@movable=======================================================================
 //function isOut1(x){return x<0 || x>S }
 // is in square yet?
 function isIn(x, y) { return x > 0 && y > 0 && x < S && y < S }
+//==@movable=======================================================================
 function offset(x, y) { return S * (y % S) + (x % S) } //  y* S + x // (S * _Int(P[1]) + _Int(P[0])) // (S * (y % S) + (x % S)),
 //function offset4(x, y) { return 4 * offset(x, y) }
 
@@ -646,6 +651,7 @@ function enemyApply2(E, v) {
     return E
 }
 
+//==@movable=======================================================================
 function enemyDraw2() {
     ENEMIES = ENEMIES
         .map(E => enemyApply2(E, 0.08 * T))
@@ -655,13 +661,13 @@ function enemyDraw2() {
 }
 
 //==@movable=======================================================================
-function enemyGen2(_space, _count) {
+function enemyGen2(_space, _count, _config) {
     _space = _Int(_Rnd() + 1) * 18
     _count = _Int(2 + _Rnd() * 4)
     _config = [
         [+S2, [-1, +0], -10],         // high forward 
         [125, [-1, +0], +S2, [-0.4, -1]], // low forward then up
-        [+10, [-1, +1], 105, [-1, +0]],  // diagonal down then forward (125-20)
+        [+10, [-1, +1], 100, [-1, +0]],  // diagonal down then forward (125-20)
         [+80, [-1, -1], 170, [-1, +1]],  // up then down
     ][_Int(_Rnd() * 3)]
     for (_ofs = 0; _count > _ofs++;) {

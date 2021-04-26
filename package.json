@@ -10,7 +10,7 @@
         "url2": "printf 'data:text/html,' > build/game2.url && npx jq -sRr @uri < build/game.html >> build/game2.url",
         "qrcode-src": "npx qrcode -t svg -o build/game-src.svg < build/game.html",
         "qrcode-url": "npx qrcode -t svg -o build/game-url1.svg < build/game1.url",
-        "build": "npm run uglify && npm run regpack   && npm run inline && npm run url1 && npm run url2 ",
+        "build": "npm run uglify && npm run regpack && npm run inline && npm run url1",
         "build-svg": "printf 'data:image/svg+xml;base64,' > build/svg.url &&  base64 -w 0 < src/game.svg >> build/svg.url && npx qrcode -t svg -o build/svg.svg < build/svg.url"
     },
     "devDependencies": {

@@ -1,6 +1,7 @@
 {
     "scripts": {
         "uglify": "cat src/game.js |node src/preproc.js | npx uglifyjs -c -m --rename --toplevel -o build/game.u.js && cp src/game.html build/game-orig.html",
+        "uglifyPP": "cat src/game.js |node src/preproc.js | npx uglifyjs -c -m --rename --toplevel -o build/game.z.js && node src/postproc.js <build/game.z.js >build/game.u.js && cp src/game.html build/game-orig.html",
         "regpack-d": "npx regpack --reassignVars 0 build/game.u.js > build/game.js-default",
         "regpack": "npx regpack --reassignVars 0 build/game.u.js > build/game.js",
         "inline": "npx inliner build/game-orig.html > build/game.html",

@@ -5,13 +5,10 @@
         "regpack-d": "npx regpack --reassignVars 0 build/game.u.js > build/game.js-default",
         "regpack": "npx regpack --reassignVars 0 build/game.u.js > build/game.js",
         "inline": "npx inliner -n -i build/game-orig.html | sed -e s/id=\\\"c\\\"/id=c/ -e s/id=\\\"f\\\"/id=f/ | sed ':a;N;$!ba;s/\\n//g' > build/game.html",
-        "cleanup": "rm build/game-orig.html build/game.js",
-        "url1": "printf 'data:text/html;base64,' > build/game1.url && base64 -w 0 < build/game.html >> build/game1.url && cat build/game1.url && echo",
-        "url2": "printf 'data:text/html,' > build/game2.url && npx jq -sRr @uri < build/game.html >> build/game2.url",
-        "qrcode-src": "npx qrcode -t svg -o build/game-src.svg < build/game.html",
-        "qrcode-url": "npx qrcode -t svg -o build/game-url1.svg < build/game1.url",
-        "build": "npm run uglify && npm run regpack && npm run inline && npm run url1",
-        "build-svg": "printf 'data:image/svg+xml;base64,' > build/svg.url &&  base64 -w 0 < src/game.svg >> build/svg.url && npx qrcode -t svg -o build/svg.svg < build/svg.url"
+        "cleanup": "rm build/game-orig.html build/game.*.js build/game.sh build/game.*.html",
+        "url": "printf 'data:text/html;base64,' > build/game.url && base64 -w 0 < build/game.html >> build/game.url && cat build/game.url && echo",
+        "qr-parts": "node src/particize.js build/game.html && sh build/game.sh",
+        "build": "npm run uglify && npm run regpack && npm run inline && npm run url && npm run qr-parts && npm run cleanup"
     },
     "devDependencies": {
         "inliner": "^1.13.1",

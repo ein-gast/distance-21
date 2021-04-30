@@ -28,8 +28,8 @@ var S = 200, S2 = S / 2,// screen size
     LIGHTS = [], // [x,y] lights
     PV, // player vertical velocity
     tp = 0, // previous time
-    //T, // current time delta 
-    // PlayerScore=0, BestScore = 0, BestDist = 0,
+    T, // current time delta 
+    PlayerScore=0, BestScore = 0, BestDist = 0,
     PlayerDist,  // player position in field
     PlayerSY, // vertical player postition on screen
     PlayerSX = S / 4, // fixed horisontal position on screen
@@ -61,8 +61,8 @@ var S = 200, S2 = S / 2,// screen size
 // bind input
 _C.style = "height:95vmin;image-rendering:crisp-edges;image-rendering:pixelated;";
 //==@movable=======================================================================
-// _I = _D.getElementById("f");
-// _I.src = "data:image/gif;base64,R0lGODlhHgAFAKEAAAAAAP///wAAAAAAACH5BAEKAAAALAAAAAAeAAUAAAIcjGGpqO2BQJznTFlhxYm9/VCQRHEMJlqh13BKAQA7";
+_I = _D.getElementById("f");
+_I.src = "data:image/gif;base64,R0lGODlhHgAFAKEAAAAAAP///wAAAAAAACH5BAEKAAAALAAAAAAeAAUAAAIcjGGpqO2BQJznTFlhxYm9/VCQRHEMJlqh13BKAQA7";
 ["key", "mouse"].map(e => _D.addEventListener(e + "down", onPlayerAction));
 
 //precompute functions
@@ -73,7 +73,7 @@ for (y = S; y--;) {
         if (x <= 50 && y <= 50) LIGHTMAP[offset(x, y)] = [0, 0, 0];
     }
     //snow seed
-    if (y < S2) SNOW[y] =
+    if (y < S/4) SNOW[y] =
         [
             S * _Rnd(), // x
             S * _Rnd(), // y
@@ -116,7 +116,6 @@ function processFrame(t) {
     seconElapsed += T; frCount++;// @remove
     // if (seconElapsed > 100) { console.log(1000 * frCount / seconElapsed); frCount = seconElapsed = 0; }// @remove
 
-    //T = T > 25 ? 25 : T // skiptime limit
     T > 25 && (T = 25); // skiptime limit
     
     PlayerShotDelay -= T
@@ -125,8 +124,6 @@ function processFrame(t) {
     // DRAW START
     if (PlayerSY < S) {
         PlayerDist += T * 0.07
-        //PlayerDist > MANY*GroundSZ && (PlayerDist = 0)
-        //PlayerDist = PlayerDist < MANY * GroundSZ ? PlayerDist + T * 0.07 : 0;
         clearSky();
     } else {
         drawEnd();
@@ -171,19 +168,19 @@ function processFrame(t) {
     )
     ////////////////////////////////////////////////////////////////////////////////////
 
-    drawSnow(S2, S)
     //
     computeLightmap()
+    drawSnow(S2, S)
 
     // drawHUD() // for symbol1 & symbol2
     ctx.putImageData(im, 0, 0);
-    //drawHUD3() // symbol3
+    drawHUD3() // symbol3
     // DRAW END
     tp = t
 
     //sh > 1000 && document.ddd() // @remove
-    // BestDist = BestDist < PlayerDist ? PlayerDist : BestDist;
-    // BestScore = BestScore < PlayerScore ? PlayerScore : BestScore;
+    BestDist = BestDist < PlayerDist ? PlayerDist : BestDist;
+    BestScore = BestScore < PlayerScore ? PlayerScore : BestScore;
 }
 
 //==@movable=======================================================================
@@ -358,12 +355,12 @@ function drawGround(_i, _p) {
 
 //==@movable=======================================================================
 // draw snow particles
-function drawSnow(from, to) {
+function drawSnow(from, to, _v) {
     SNOW = SNOW.map(
-        P => (from > P[2] && P[2] <= to && (
+        P => (P[2] > from && P[2] <= to && (
             //_v = getLightmap(P[0], P[1]),//L.IGHTMAP[S * _Int(P[1] / 4) + _Int(P[0] / 4)];
 
-            _v = P[2] * 2,
+            _v = P[2],
             _ = 4 * (S * _Int(P[1]) + _Int(P[0])), // offset???
             _PIXELS[_] += _v, //+ _v[0] * 4,
             _PIXELS[_ + 1] += _v, //+ _v[1] * 4,
@@ -484,12 +481,12 @@ function drawBird(x, y) {
 //     );
 // }
 
-// //==@movable===@feature=hud====================================================================
-// function symbol3(index, x, y) {
-//     ctx.drawImage(_I, index * 3, 0, 3, 5, x, y, 3, 5)
-// }
+//==@movable=======================================================================
+function symbol3(index, x, y) {
+    ctx.drawImage(_I, index * 3, 0, 3, 5, x, y, 3, 5)
+}
 
-//==@movable===@feature=hud====================================================================
+//==@movable=======================================================================
 function drawHUD(_index, _data, _char) {
     setColor(200, 100, 100)
     for (_data of [[4, 4, BestScore], [S2, 4, _Int(BestDist)], [4, 11, PlayerScore], [S2, 11, _Int(PlayerDist)]]) {
@@ -501,19 +498,19 @@ function drawHUD(_index, _data, _char) {
     }
 }
 
-// //==@movable===@feature=hud====================================================================
-// function drawHUD3(_index, _data, _char) {
-//     //setColor(200, 100, 100)
-//     for (_data of [[4, 4, BestScore], [S2, 4, _Int(BestDist)], [4, 11, PlayerScore], [S2, 11, _Int(PlayerDist)]]) {
-//         _index = 0
-//         for (_char of "" + _data[2]) {
-//             symbol(1 * _char, _data[0] + _index++ * 4, _data[1]);
-//         }
-//         //b++ % 2 && (b = g = r)
-//     }
-// }
+//==@movable=======================================================================
+function drawHUD3(_index, _data, _char) {
+    //setColor(200, 100, 100)
+    for (_data of [[4, 4, BestScore], [S2, 4, _Int(BestDist)], [4, 11, PlayerScore], [S2, 11, _Int(PlayerDist)]]) {
+        _index = 0
+        for (_char of "" + _data[2]) {
+            symbol3(1 * _char, _data[0] + _index++ * 4, _data[1]);
+        }
+        //b++ % 2 && (b = g = r)
+    }
+}
 
-//==@movable===@inline===================================================================
+//==@movable=======================================================================
 // "game over" background
 function drawEnd(_y) {
     setColor(100, 0, 0);
@@ -556,8 +553,7 @@ function enemyCollision(E, _r) {
     _r = true
     BULLETS = BULLETS.map(
         (_b) => _Abs(_b[1] - E[1]) < 7 && _Abs(_b[0] - E[0]) < 7 ?
-            ([_r = startExplosion(...E), S]) : _b
-        //([_r = startExplosion(...E), S, PlayerScore++]) : _b
+        ([_r = startExplosion(...E), S, PlayerScore++]) : _b
     )
     return _r;
 }

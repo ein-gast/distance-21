@@ -6,9 +6,10 @@
         "regpack": "npx regpack --reassignVars 0 build/game.u.js > build/game.js",
         "inline": "npx inliner -n -i build/game-orig.html | sed -e s/id=\\\"c\\\"/id=c/ -e s/id=\\\"f\\\"/id=f/ | sed ':a;N;$!ba;s/\\n//g' > build/game.html",
         "cleanup": "rm build/game-orig.html build/game.*.js build/game.sh build/game.*.html",
+        "cleanup-all": "rm build/?*.*",
         "url": "printf 'data:text/html;base64,' > build/game.url && base64 -w 0 < build/game.html >> build/game.url && cat build/game.url && echo",
-        "qr-parts": "node src/particize.js build/game.html && sh build/game.sh",
-        "build": "npm run uglify && npm run regpack && npm run inline && npm run url && npm run qr-parts && npm run cleanup"
+        "qr-parts": "node src/particize.js build/game.html 1000  && sh build/game.sh",
+        "build": "npm run cleanup-all && npm run uglify && npm run regpack && npm run inline && npm run url && npm run qr-parts && npm run cleanup"
     },
     "devDependencies": {
         "inliner": "^1.13.1",

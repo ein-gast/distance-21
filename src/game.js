@@ -7,13 +7,14 @@ var S = 200, S2 = S / 2,// screen size
     _Rnd = $.random, // shortcut
     _Abs = $.abs, // shortcut
     _D = document, // shortcut
+    // "_" - offset
+    _=_D.write('<head><meta name=viewport content=width=device-width,user-scalable=no></head><canvas id=c></canvas><img id=f>'),
     _C = _D.getElementById("c"),
     ctx = _C.getContext("2d", { alpha: 0 }),
     im = ctx.getImageData(0, 0, S, _C.width = _C.height = S),
     _PIXELS = im.data, // pixels    
     r, g, b,/* a = 255,*/ // pencil color
     drawPixel = drawCPixel, // drawPixel method
-    // _, // byte offset @remove
     SNOW = [], // [x,y]
     //PARTICLES = [], // particles [x,y,vx,vy,z] 0,1,2,3,4
     TEXTURE = [],//new Float32Array(S * S), // random texture
